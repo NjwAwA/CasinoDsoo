@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="76" viewBox="0 0 1060 76" role="img" aria-labelledby="title">
+  <title id="title">Tecnologías: Java, Swing y SQLite; proyecto final</title>
+  <g font-family="Arial,sans-serif" font-size="17" font-weight="700">
+    <rect x="4" y="8" width="258" height="58" rx="10" fill="#24292f"/><path d="M129 8h123a10 10 0 0 1 10 10v38a10 10 0 0 1-10 10H129Z" fill="#b07219"/><rect x="4" y="8" width="258" height="58" rx="10" fill="none" stroke="#d0d7de"/>
+    <text x="65" y="44" text-anchor="middle" fill="#ffffff">JAVA</text><text x="194" y="44" text-anchor="middle" fill="#ffffff">JDK 17+</text>
+    <rect x="282" y="8" width="220" height="58" rx="10" fill="#0969da"/><rect x="282" y="8" width="220" height="58" rx="10" fill="none" stroke="#d0d7de"/>
+    <text x="392" y="44" text-anchor="middle" fill="#ffffff">SWING · GUI</text>
+    <rect x="522" y="8" width="210" height="58" rx="10" fill="#1a7f37"/><rect x="522" y="8" width="210" height="58" rx="10" fill="none" stroke="#d0d7de"/>
+    <text x="627" y="44" text-anchor="middle" fill="#ffffff">SQLITE</text>
+    <rect x="752" y="8" width="304" height="58" rx="10" fill="#6e40c9"/><rect x="752" y="8" width="304" height="58" rx="10" fill="none" stroke="#d0d7de"/>
+    <text x="904" y="44" text-anchor="middle" fill="#ffffff">PROYECTO FINAL</text>
+  </g>
+</svg>
