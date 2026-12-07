@@ -89,7 +89,7 @@ public class CasinoGUI extends JFrame {
         gbc.insets = new Insets(10, 10, 10, 10);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        JLabel lblTitulo = new JLabel("CASINO DSOO", SwingConstants.CENTER);
+        JLabel lblTitulo = new JLabel("FORTUNA DORADA", SwingConstants.CENTER);
         lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 28));
         lblTitulo.setForeground(EstiloCasino.DORADO);
 
@@ -435,6 +435,7 @@ public class CasinoGUI extends JFrame {
     }
 
     // --- PANTALLA 7: DADOS (CRAPS) ---
+// --- PANTALLA 7: DADOS (CRAPS) ---
     private JPanel crearPanelDados() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -443,21 +444,31 @@ public class CasinoGUI extends JFrame {
         lblSaldoDados = crearLabel("", 15, true);
         panel.add(crearEncabezado("MESA DE DADOS (CRAPS)", lblSaldoDados), BorderLayout.NORTH);
 
-        JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
-        controlPanel.setOpaque(false);
-        controlPanel.add(crearLabel(String.format("Apuesta (Mín. $%.2f):", dados.getApuestaMinima()), 14, true));
-        txtApuestaDados = new JTextField("5", 5);
+        // Fila 1: Monto y tipo de apuesta
+        JPanel filaInputs = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 4));
+        filaInputs.setOpaque(false);
+        filaInputs.add(crearLabel(String.format("Apuesta (Mín. $%.2f):", dados.getApuestaMinima()), 14, true));
+        txtApuestaDados = new JTextField("5", 6);
         cbTipoDados = new JComboBox<>(new String[]{
             "Línea de Pase (7/11 gana)",
             "Grande [8-12] (x2)",
             "Pequeño [2-6] (x2)"
         });
-        JButton btnLanzarDados = EstiloCasino.crearBotonPrincipal("Lanzar Dados");
-        btnLanzarDados.addActionListener(e -> ejecutarDados());
+        filaInputs.add(txtApuestaDados);
+        filaInputs.add(cbTipoDados);
 
-        controlPanel.add(txtApuestaDados);
-        controlPanel.add(cbTipoDados);
-        controlPanel.add(btnLanzarDados);
+        // Fila 2: Botón centrado con tamaño fijo cómodo
+        JPanel filaBoton = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 4));
+        filaBoton.setOpaque(false);
+        JButton btnLanzarDados = EstiloCasino.crearBotonPrincipal("Lanzar Dados");
+        btnLanzarDados.setPreferredSize(new Dimension(170, 36));
+        btnLanzarDados.addActionListener(e -> ejecutarDados());
+        filaBoton.add(btnLanzarDados);
+
+        JPanel controlPanel = new JPanel(new GridLayout(2, 1, 0, 6));
+        controlPanel.setOpaque(false);
+        controlPanel.add(filaInputs);
+        controlPanel.add(filaBoton);
 
         JPanel mesaPanel = new JPanel(new GridLayout(2, 1, 10, 10));
         mesaPanel.setOpaque(false);
