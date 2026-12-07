@@ -38,7 +38,7 @@
 
 ## Docente
 
-**Marco Wilfredo Aedo Lopez**
+**Ingeniero Marco Wilfredo Aedo Lopez**
 
 ## Tecnologías
 
