@@ -1,9 +1,12 @@
 import java.awt.*;
+import java.util.List;
 import javax.swing.*;
 
 public class CasinoGUI extends JFrame {
 
-    private final Cuenta cuenta;
+    private final GestorCuentas gestorCuentas;
+    private Usuario usuarioActual;
+
     private final Ruleta ruleta;
     private final Blackjack blackjack;
     private final Tragamonedas tragamonedas;
@@ -14,7 +17,8 @@ public class CasinoGUI extends JFrame {
     private final CardLayout cardLayout;
     private final JPanel mainPanel;
 
-    // Etiquetas de saldo sincronizadas
+    // Etiquetas de usuario y saldo sincronizadas
+    private JLabel lblUsuarioHub;
     private JLabel lblSaldoHub, lblSaldoRuleta, lblSaldoBlackjack, lblSaldoSlots;
     private JLabel lblSaldoPoker, lblSaldoBaccarat, lblSaldoDados;
 
@@ -48,7 +52,7 @@ public class CasinoGUI extends JFrame {
     private JLabel lblValoresDados, lblResultadoDados;
 
     public CasinoGUI() {
-        this.cuenta = new Cuenta(100.0);
+        this.gestorCuentas = new GestorCuentas();
         this.ruleta = new Ruleta(5.0);
         this.blackjack = new Blackjack(10.0);
         this.tragamonedas = new Tragamonedas(2.0);
@@ -56,14 +60,15 @@ public class CasinoGUI extends JFrame {
         this.baccarat = new Baccarat(10.0);
         this.dados = new Dados(5.0);
 
-        setTitle("Casino Virtual");
-        setSize(540, 460);
+        setTitle("Casino Virtual DSOO");
+        setSize(580, 490);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
         cardLayout = new CardLayout();
         mainPanel = new JPanel(cardLayout);
 
+        mainPanel.add(crearPanelLogin(), "LOGIN");
         mainPanel.add(crearPanelHub(), "HUB");
         mainPanel.add(crearPanelRuleta(), "RULETA");
         mainPanel.add(crearPanelBlackjack(), "BLACKJACK");
@@ -73,37 +78,131 @@ public class CasinoGUI extends JFrame {
         mainPanel.add(crearPanelDados(), "DADOS");
 
         add(mainPanel);
-        actualizarSaldos();
+        cardLayout.show(mainPanel, "LOGIN");
     }
 
-    // --- PANTALLA 1: HUB ---
+    // --- PANTALLA 0: LOGIN Y REGISTRO ---
+    private JPanel crearPanelLogin() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        EstiloCasino.aplicarTemaPanel(panel, false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        JLabel lblTitulo = new JLabel("CASINO DSOO", SwingConstants.CENTER);
+        lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 28));
+        lblTitulo.setForeground(EstiloCasino.DORADO);
+
+        JLabel lblSub = crearLabel("Inicia sesión o regístrate para jugar", 14, false);
+        lblSub.setHorizontalAlignment(SwingConstants.CENTER);
+
+        JTextField txtUser = new JTextField(16);
+        JPasswordField txtPass = new JPasswordField(16);
+
+        JButton btnLogin = EstiloCasino.crearBotonPrincipal("Iniciar Sesión");
+        JButton btnRegistro = EstiloCasino.crearBotonTarjeta("Crear Cuenta ($100.00 Bono)");
+
+        btnLogin.addActionListener(e -> {
+            Usuario u = gestorCuentas.iniciarSesion(txtUser.getText(), new String(txtPass.getPassword()));
+            if (u != null) {
+                usuarioActual = u;
+                txtPass.setText("");
+                actualizarSaldos();
+                cardLayout.show(mainPanel, "HUB");
+            } else {
+                mostrarError("Usuario o contraseña incorrectos.");
+            }
+        });
+
+        btnRegistro.addActionListener(e -> {
+            String user = txtUser.getText();
+            String pass = new String(txtPass.getPassword());
+            if (user.isBlank() || pass.isBlank()) {
+                mostrarError("Completa usuario y contraseña.");
+                return;
+            }
+            if (gestorCuentas.registrarUsuario(user, pass)) {
+                JOptionPane.showMessageDialog(this, "Cuenta creada con $100.00 de bono. Ahora inicia sesión.");
+            } else {
+                mostrarError("El nombre de usuario ya está en uso.");
+            }
+        });
+
+        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
+        panel.add(lblTitulo, gbc);
+        gbc.gridy = 1;
+        panel.add(lblSub, gbc);
+
+        gbc.gridwidth = 1; gbc.gridy = 2;
+        panel.add(crearLabel("Usuario:", 14, true), gbc);
+        gbc.gridx = 1;
+        panel.add(txtUser, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 3;
+        panel.add(crearLabel("Contraseña:", 14, true), gbc);
+        gbc.gridx = 1;
+        panel.add(txtPass, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 4; gbc.gridwidth = 2;
+        panel.add(btnLogin, gbc);
+        gbc.gridy = 5;
+        panel.add(btnRegistro, gbc);
+
+        return panel;
+    }
+
+    // --- PANTALLA 1: CASINO HUB ---
     private JPanel crearPanelHub() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        EstiloCasino.aplicarTemaPanel(panel, false);
 
-        lblSaldoHub = new JLabel("", SwingConstants.CENTER);
-        panel.add(crearEncabezado("CASINO HUB", lblSaldoHub), BorderLayout.NORTH);
+        lblUsuarioHub = crearLabel("Jugador: -", 14, true);
+        lblUsuarioHub.setHorizontalAlignment(SwingConstants.CENTER);
+        lblSaldoHub = crearLabel("", 16, true);
 
-        JPanel gridJuegos = new JPanel(new GridLayout(3, 2, 10, 10));
-        gridJuegos.add(crearBotonNavegacion("Jugar Ruleta", "RULETA"));
-        gridJuegos.add(crearBotonNavegacion("Blackjack (21)", "BLACKJACK"));
-        gridJuegos.add(crearBotonNavegacion("Tragamonedas (Slots)", "TRAGAMONEDAS"));
-        gridJuegos.add(crearBotonNavegacion("Póker Texas", "POKER"));
-        gridJuegos.add(crearBotonNavegacion("Baccarat", "BACCARAT"));
-        gridJuegos.add(crearBotonNavegacion("Dados (Craps)", "DADOS"));
+        JPanel topPanel = new JPanel(new GridLayout(3, 1, 4, 4));
+        topPanel.setOpaque(false);
+        JLabel lblTitulo = new JLabel("CASINO HUB", SwingConstants.CENTER);
+        lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        lblTitulo.setForeground(EstiloCasino.DORADO);
+        topPanel.add(lblTitulo);
+        topPanel.add(lblUsuarioHub);
+        topPanel.add(lblSaldoHub);
+        panel.add(topPanel, BorderLayout.NORTH);
+
+        JPanel gridJuegos = new JPanel(new GridLayout(3, 2, 12, 12));
+        gridJuegos.setOpaque(false);
+        gridJuegos.add(crearBotonJuego("Ruleta", "RULETA"));
+        gridJuegos.add(crearBotonJuego("Blackjack (21)", "BLACKJACK"));
+        gridJuegos.add(crearBotonJuego("Tragamonedas", "TRAGAMONEDAS"));
+        gridJuegos.add(crearBotonJuego("Póker Texas", "POKER"));
+        gridJuegos.add(crearBotonJuego("Baccarat", "BACCARAT"));
+        gridJuegos.add(crearBotonJuego("Dados (Craps)", "DADOS"));
         panel.add(gridJuegos, BorderLayout.CENTER);
 
         JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
-        JButton btnRecargar = new JButton("Recargar");
+        bottomPanel.setOpaque(false);
+
+        JButton btnRecargar = EstiloCasino.crearBotonPrincipal("Recargar");
         btnRecargar.addActionListener(e -> recargarDinero());
-        JButton btnRetirar = new JButton("Retirar");
+
+        JButton btnRetirar = EstiloCasino.crearBotonPrincipal("Retirar");
         btnRetirar.addActionListener(e -> retirarDinero());
-        JButton btnSalir = new JButton("Salir");
-        btnSalir.addActionListener(e -> System.exit(0));
+
+        JButton btnHistorial = EstiloCasino.crearBotonTarjeta("Historial");
+        btnHistorial.addActionListener(e -> mostrarHistorial());
+
+        JButton btnCerrarSesion = EstiloCasino.crearBotonTarjeta("Cerrar Sesión");
+        btnCerrarSesion.addActionListener(e -> {
+            usuarioActual = null;
+            cardLayout.show(mainPanel, "LOGIN");
+        });
 
         bottomPanel.add(btnRecargar);
         bottomPanel.add(btnRetirar);
-        bottomPanel.add(btnSalir);
+        bottomPanel.add(btnHistorial);
+        bottomPanel.add(btnCerrarSesion);
         panel.add(bottomPanel, BorderLayout.SOUTH);
 
         return panel;
@@ -113,38 +212,41 @@ public class CasinoGUI extends JFrame {
     private JPanel crearPanelRuleta() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        EstiloCasino.aplicarTemaPanel(panel, true);
 
-        lblSaldoRuleta = new JLabel("", SwingConstants.CENTER);
+        lblSaldoRuleta = crearLabel("", 15, true);
         panel.add(crearEncabezado("MESA DE RULETA", lblSaldoRuleta), BorderLayout.NORTH);
 
         JPanel formPanel = new JPanel(new GridLayout(3, 2, 10, 10));
-        formPanel.add(new JLabel(String.format("Monto a Apostar (Mín. $%.2f):", ruleta.getApuestaMinima())));
+        formPanel.setOpaque(false);
+        formPanel.add(crearLabel(String.format("Apuesta (Mín. $%.2f):", ruleta.getApuestaMinima()), 14, true));
         txtApuestaRuleta = new JTextField("10");
         formPanel.add(txtApuestaRuleta);
 
-        formPanel.add(new JLabel("Tipo de Apuesta:"));
+        formPanel.add(crearLabel("Tipo de Apuesta:", 14, true));
         cbTipoApuesta = new JComboBox<>(new String[]{"Color", "Rango"});
         formPanel.add(cbTipoApuesta);
 
-        formPanel.add(new JLabel("Opción:"));
+        formPanel.add(crearLabel("Opción:", 14, true));
         cbOpcionApuesta = new JComboBox<>();
         actualizarOpcionesRuleta();
         formPanel.add(cbOpcionApuesta);
         cbTipoApuesta.addActionListener(e -> actualizarOpcionesRuleta());
 
-        JButton btnApostarGirar = new JButton("Apostar y Girar");
+        JButton btnApostarGirar = EstiloCasino.crearBotonPrincipal("Apostar y Girar");
         btnApostarGirar.addActionListener(e -> ejecutarGiroRuleta(true));
-        JButton btnGirarSolo = new JButton("Girar sin Apostar");
+        JButton btnGirarSolo = EstiloCasino.crearBotonTarjeta("Girar sin Apostar");
         btnGirarSolo.addActionListener(e -> ejecutarGiroRuleta(false));
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        btnPanel.setOpaque(false);
         btnPanel.add(btnApostarGirar);
         btnPanel.add(btnGirarSolo);
 
-        lblResultadoRuleta = new JLabel("¡Selecciona tu apuesta y gira!", SwingConstants.CENTER);
-        lblResultadoRuleta.setFont(new Font("Arial", Font.BOLD, 13));
+        lblResultadoRuleta = crearLabel("¡Selecciona tu apuesta y gira!", 14, true);
 
         JPanel centerPanel = new JPanel(new BorderLayout(10, 10));
+        centerPanel.setOpaque(false);
         centerPanel.add(formPanel, BorderLayout.NORTH);
         centerPanel.add(btnPanel, BorderLayout.CENTER);
         centerPanel.add(lblResultadoRuleta, BorderLayout.SOUTH);
@@ -158,35 +260,37 @@ public class CasinoGUI extends JFrame {
     private JPanel crearPanelBlackjack() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        EstiloCasino.aplicarTemaPanel(panel, true);
 
-        lblSaldoBlackjack = new JLabel("", SwingConstants.CENTER);
+        lblSaldoBlackjack = crearLabel("", 15, true);
         panel.add(crearEncabezado("MESA DE BLACKJACK (21)", lblSaldoBlackjack), BorderLayout.NORTH);
 
         JPanel apuestaPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 5));
-        apuestaPanel.add(new JLabel(String.format("Apuesta (Mín. $%.2f):", blackjack.getApuestaMinima())));
+        apuestaPanel.setOpaque(false);
+        apuestaPanel.add(crearLabel(String.format("Apuesta (Mín. $%.2f):", blackjack.getApuestaMinima()), 14, true));
         txtApuestaBJ = new JTextField("10", 6);
-        btnRepartirBJ = new JButton("Repartir");
+        btnRepartirBJ = EstiloCasino.crearBotonPrincipal("Repartir");
         btnRepartirBJ.addActionListener(e -> iniciarBlackjack());
         apuestaPanel.add(txtApuestaBJ);
         apuestaPanel.add(btnRepartirBJ);
 
         JPanel mesaPanel = new JPanel(new GridLayout(3, 1, 8, 8));
-        lblManoCrupier = new JLabel("Crupier: -", SwingConstants.CENTER);
-        lblManoCrupier.setFont(new Font("Arial", Font.BOLD, 15));
-        lblManoJugador = new JLabel("Jugador: -", SwingConstants.CENTER);
-        lblManoJugador.setFont(new Font("Arial", Font.BOLD, 15));
-        lblEstadoBJ = new JLabel("Ingresa tu apuesta y presiona Repartir.", SwingConstants.CENTER);
-        lblEstadoBJ.setFont(new Font("Arial", Font.BOLD, 13));
+        mesaPanel.setOpaque(false);
+        lblManoCrupier = crearLabel("Crupier: -", 16, true);
+        lblManoJugador = crearLabel("Jugador: -", 16, true);
+        lblEstadoBJ = crearLabel("Ingresa tu apuesta y presiona Repartir.", 14, true);
+        lblEstadoBJ.setForeground(EstiloCasino.DORADO);
         mesaPanel.add(lblManoCrupier);
         mesaPanel.add(lblManoJugador);
         mesaPanel.add(lblEstadoBJ);
 
-        JPanel accionesPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 5));
-        btnPedirBJ = new JButton("Pedir Carta");
+        JPanel accionesPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 5));
+        accionesPanel.setOpaque(false);
+        btnPedirBJ = EstiloCasino.crearBotonTarjeta("Pedir Carta");
         btnPedirBJ.setEnabled(false);
         btnPedirBJ.addActionListener(e -> pedirCartaBlackjack());
 
-        btnPlantarseBJ = new JButton("Plantarse");
+        btnPlantarseBJ = EstiloCasino.crearBotonTarjeta("Plantarse");
         btnPlantarseBJ.setEnabled(false);
         btnPlantarseBJ.addActionListener(e -> finalizarBlackjack());
 
@@ -194,6 +298,7 @@ public class CasinoGUI extends JFrame {
         accionesPanel.add(btnPlantarseBJ);
 
         JPanel centerPanel = new JPanel(new BorderLayout(10, 10));
+        centerPanel.setOpaque(false);
         centerPanel.add(apuestaPanel, BorderLayout.NORTH);
         centerPanel.add(mesaPanel, BorderLayout.CENTER);
         centerPanel.add(accionesPanel, BorderLayout.SOUTH);
@@ -207,31 +312,38 @@ public class CasinoGUI extends JFrame {
     private JPanel crearPanelTragamonedas() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        EstiloCasino.aplicarTemaPanel(panel, true);
 
-        lblSaldoSlots = new JLabel("", SwingConstants.CENTER);
+        lblSaldoSlots = crearLabel("", 15, true);
         panel.add(crearEncabezado("TRAGAMONEDAS (SLOTS)", lblSaldoSlots), BorderLayout.NORTH);
 
-        JPanel rodillosPanel = new JPanel(new GridLayout(1, 3, 12, 12));
+        JPanel rodillosPanel = new JPanel(new GridLayout(1, 3, 14, 14));
+        rodillosPanel.setOpaque(false);
         lblRodillos = new JLabel[3];
         for (int i = 0; i < 3; i++) {
             lblRodillos[i] = new JLabel("7", SwingConstants.CENTER);
-            lblRodillos[i].setFont(new Font("Arial", Font.BOLD, 18));
-            lblRodillos[i].setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY, 2));
+            lblRodillos[i].setFont(new Font("Segoe UI", Font.BOLD, 20));
+            lblRodillos[i].setOpaque(true);
+            lblRodillos[i].setBackground(EstiloCasino.FONDO_OSCURO);
+            lblRodillos[i].setForeground(EstiloCasino.DORADO);
+            lblRodillos[i].setBorder(BorderFactory.createLineBorder(EstiloCasino.DORADO, 2));
             rodillosPanel.add(lblRodillos[i]);
         }
 
         JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
-        controlPanel.add(new JLabel(String.format("Apuesta (Mín. $%.2f):", tragamonedas.getApuestaMinima())));
+        controlPanel.setOpaque(false);
+        controlPanel.add(crearLabel(String.format("Apuesta (Mín. $%.2f):", tragamonedas.getApuestaMinima()), 14, true));
         txtApuestaSlots = new JTextField("5", 6);
-        JButton btnTirar = new JButton("Tirar Palanca");
+        JButton btnTirar = EstiloCasino.crearBotonPrincipal("Tirar Palanca");
         btnTirar.addActionListener(e -> ejecutarTragamonedas());
         controlPanel.add(txtApuestaSlots);
         controlPanel.add(btnTirar);
 
-        lblResultadoSlots = new JLabel("2 iguales (x2) | 3 iguales (x5) | Triple 7 (x10)", SwingConstants.CENTER);
-        lblResultadoSlots.setFont(new Font("Arial", Font.BOLD, 13));
+        lblResultadoSlots = crearLabel("2 iguales (x2) | 3 iguales (x5) | Triple 7 (x10)", 14, true);
+        lblResultadoSlots.setForeground(EstiloCasino.DORADO);
 
         JPanel centerPanel = new JPanel(new BorderLayout(10, 10));
+        centerPanel.setOpaque(false);
         centerPanel.add(rodillosPanel, BorderLayout.CENTER);
         centerPanel.add(controlPanel, BorderLayout.NORTH);
         centerPanel.add(lblResultadoSlots, BorderLayout.SOUTH);
@@ -245,31 +357,33 @@ public class CasinoGUI extends JFrame {
     private JPanel crearPanelPoker() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        EstiloCasino.aplicarTemaPanel(panel, true);
 
-        lblSaldoPoker = new JLabel("", SwingConstants.CENTER);
+        lblSaldoPoker = crearLabel("", 15, true);
         panel.add(crearEncabezado("PÓKER TEXAS HOLD'EM", lblSaldoPoker), BorderLayout.NORTH);
 
         JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 5));
-        controlPanel.add(new JLabel(String.format("Apuesta (Mín. $%.2f):", pokerTexas.getApuestaMinima())));
+        controlPanel.setOpaque(false);
+        controlPanel.add(crearLabel(String.format("Apuesta (Mín. $%.2f):", pokerTexas.getApuestaMinima()), 14, true));
         txtApuestaPoker = new JTextField("10", 6);
-        JButton btnJugarPoker = new JButton("Repartir Mano");
+        JButton btnJugarPoker = EstiloCasino.crearBotonPrincipal("Repartir Mano");
         btnJugarPoker.addActionListener(e -> ejecutarPoker());
         controlPanel.add(txtApuestaPoker);
         controlPanel.add(btnJugarPoker);
 
         JPanel mesaPanel = new JPanel(new GridLayout(3, 1, 8, 8));
-        lblComunitariasPoker = new JLabel("Comunitarias: -", SwingConstants.CENTER);
-        lblComunitariasPoker.setFont(new Font("Arial", Font.BOLD, 14));
-        lblManoPoker = new JLabel("Tu Mano: -", SwingConstants.CENTER);
-        lblManoPoker.setFont(new Font("Arial", Font.BOLD, 15));
-        lblResultadoPoker = new JLabel("Paga desde Pareja (x2) hasta Escalera Color (x51).", SwingConstants.CENTER);
-        lblResultadoPoker.setFont(new Font("Arial", Font.BOLD, 13));
+        mesaPanel.setOpaque(false);
+        lblComunitariasPoker = crearLabel("Comunitarias: -", 15, true);
+        lblManoPoker = crearLabel("Tu Mano: -", 16, true);
+        lblResultadoPoker = crearLabel("Paga desde Pareja (x2) hasta Escalera Color (x51).", 14, true);
+        lblResultadoPoker.setForeground(EstiloCasino.DORADO);
 
         mesaPanel.add(lblComunitariasPoker);
         mesaPanel.add(lblManoPoker);
         mesaPanel.add(lblResultadoPoker);
 
         JPanel centerPanel = new JPanel(new BorderLayout(10, 10));
+        centerPanel.setOpaque(false);
         centerPanel.add(controlPanel, BorderLayout.NORTH);
         centerPanel.add(mesaPanel, BorderLayout.CENTER);
         panel.add(centerPanel, BorderLayout.CENTER);
@@ -282,15 +396,17 @@ public class CasinoGUI extends JFrame {
     private JPanel crearPanelBaccarat() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        EstiloCasino.aplicarTemaPanel(panel, true);
 
-        lblSaldoBaccarat = new JLabel("", SwingConstants.CENTER);
+        lblSaldoBaccarat = crearLabel("", 15, true);
         panel.add(crearEncabezado("MESA DE BACCARAT", lblSaldoBaccarat), BorderLayout.NORTH);
 
         JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
-        controlPanel.add(new JLabel(String.format("Apuesta (Mín. $%.2f):", baccarat.getApuestaMinima())));
+        controlPanel.setOpaque(false);
+        controlPanel.add(crearLabel(String.format("Apuesta (Mín. $%.2f):", baccarat.getApuestaMinima()), 14, true));
         txtApuestaBaccarat = new JTextField("10", 5);
         cbTipoBaccarat = new JComboBox<>(new String[]{"Jugador (x2)", "Banca (x1.95)", "Empate (x9)"});
-        JButton btnJugarBaccarat = new JButton("Jugar Ronda");
+        JButton btnJugarBaccarat = EstiloCasino.crearBotonPrincipal("Jugar Ronda");
         btnJugarBaccarat.addActionListener(e -> ejecutarBaccarat());
 
         controlPanel.add(txtApuestaBaccarat);
@@ -298,18 +414,18 @@ public class CasinoGUI extends JFrame {
         controlPanel.add(btnJugarBaccarat);
 
         JPanel mesaPanel = new JPanel(new GridLayout(3, 1, 8, 8));
-        lblManoJugadorBac = new JLabel("Jugador: -", SwingConstants.CENTER);
-        lblManoJugadorBac.setFont(new Font("Arial", Font.BOLD, 15));
-        lblManoBancaBac = new JLabel("Banca: -", SwingConstants.CENTER);
-        lblManoBancaBac.setFont(new Font("Arial", Font.BOLD, 15));
-        lblResultadoBaccarat = new JLabel("Elige tu apuesta y presiona Jugar Ronda.", SwingConstants.CENTER);
-        lblResultadoBaccarat.setFont(new Font("Arial", Font.BOLD, 13));
+        mesaPanel.setOpaque(false);
+        lblManoJugadorBac = crearLabel("Jugador: -", 16, true);
+        lblManoBancaBac = crearLabel("Banca: -", 16, true);
+        lblResultadoBaccarat = crearLabel("Elige tu apuesta y presiona Jugar Ronda.", 14, true);
+        lblResultadoBaccarat.setForeground(EstiloCasino.DORADO);
 
         mesaPanel.add(lblManoJugadorBac);
         mesaPanel.add(lblManoBancaBac);
         mesaPanel.add(lblResultadoBaccarat);
 
         JPanel centerPanel = new JPanel(new BorderLayout(10, 10));
+        centerPanel.setOpaque(false);
         centerPanel.add(controlPanel, BorderLayout.NORTH);
         centerPanel.add(mesaPanel, BorderLayout.CENTER);
         panel.add(centerPanel, BorderLayout.CENTER);
@@ -322,19 +438,21 @@ public class CasinoGUI extends JFrame {
     private JPanel crearPanelDados() {
         JPanel panel = new JPanel(new BorderLayout(15, 15));
         panel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        EstiloCasino.aplicarTemaPanel(panel, true);
 
-        lblSaldoDados = new JLabel("", SwingConstants.CENTER);
+        lblSaldoDados = crearLabel("", 15, true);
         panel.add(crearEncabezado("MESA DE DADOS (CRAPS)", lblSaldoDados), BorderLayout.NORTH);
 
         JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
-        controlPanel.add(new JLabel(String.format("Apuesta (Mín. $%.2f):", dados.getApuestaMinima())));
+        controlPanel.setOpaque(false);
+        controlPanel.add(crearLabel(String.format("Apuesta (Mín. $%.2f):", dados.getApuestaMinima()), 14, true));
         txtApuestaDados = new JTextField("5", 5);
         cbTipoDados = new JComboBox<>(new String[]{
             "Línea de Pase (7/11 gana)",
             "Grande [8-12] (x2)",
             "Pequeño [2-6] (x2)"
         });
-        JButton btnLanzarDados = new JButton("Lanzar Dados");
+        JButton btnLanzarDados = EstiloCasino.crearBotonPrincipal("Lanzar Dados");
         btnLanzarDados.addActionListener(e -> ejecutarDados());
 
         controlPanel.add(txtApuestaDados);
@@ -342,15 +460,16 @@ public class CasinoGUI extends JFrame {
         controlPanel.add(btnLanzarDados);
 
         JPanel mesaPanel = new JPanel(new GridLayout(2, 1, 10, 10));
-        lblValoresDados = new JLabel("[ ? ]   +   [ ? ]   =   ?", SwingConstants.CENTER);
-        lblValoresDados.setFont(new Font("Arial", Font.BOLD, 20));
-        lblResultadoDados = new JLabel("Selecciona modalidad y lanza los dados.", SwingConstants.CENTER);
-        lblResultadoDados.setFont(new Font("Arial", Font.BOLD, 13));
+        mesaPanel.setOpaque(false);
+        lblValoresDados = crearLabel("[ ? ]   +   [ ? ]   =   ?", 22, true);
+        lblResultadoDados = crearLabel("Selecciona modalidad y lanza los dados.", 14, true);
+        lblResultadoDados.setForeground(EstiloCasino.DORADO);
 
         mesaPanel.add(lblValoresDados);
         mesaPanel.add(lblResultadoDados);
 
         JPanel centerPanel = new JPanel(new BorderLayout(10, 10));
+        centerPanel.setOpaque(false);
         centerPanel.add(controlPanel, BorderLayout.NORTH);
         centerPanel.add(mesaPanel, BorderLayout.CENTER);
         panel.add(centerPanel, BorderLayout.CENTER);
@@ -364,7 +483,7 @@ public class CasinoGUI extends JFrame {
         Double apuesta = validarEntradaApuesta(txtApuestaBJ, blackjack);
         if (apuesta == null) return;
 
-        cuenta.descontarApuesta(apuesta);
+        usuarioActual.getCuenta().descontarApuesta(apuesta);
         actualizarSaldos();
         blackjack.iniciarRonda(apuesta);
 
@@ -395,10 +514,10 @@ public class CasinoGUI extends JFrame {
 
         double premio = blackjack.calcularPremio();
         if (premio > blackjack.getApuestaActual()) {
-            cuenta.acreditarPremio(premio);
+            usuarioActual.getCuenta().acreditarPremio(premio);
             lblEstadoBJ.setText(String.format("¡GANASTE $%.2f!", premio));
         } else if (premio == blackjack.getApuestaActual()) {
-            cuenta.acreditarPremio(premio);
+            usuarioActual.getCuenta().acreditarPremio(premio);
             lblEstadoBJ.setText("Empate. Recuperas tu apuesta.");
         } else {
             lblEstadoBJ.setText("Perdiste la mano.");
@@ -415,7 +534,7 @@ public class CasinoGUI extends JFrame {
         Double apuesta = validarEntradaApuesta(txtApuestaSlots, tragamonedas);
         if (apuesta == null) return;
 
-        cuenta.descontarApuesta(apuesta);
+        usuarioActual.getCuenta().descontarApuesta(apuesta);
         String[] resultado = tragamonedas.girarRodillos();
 
         for (int i = 0; i < 3; i++) {
@@ -424,7 +543,7 @@ public class CasinoGUI extends JFrame {
 
         double premio = tragamonedas.calcularPremio(apuesta, resultado);
         if (premio > 0) {
-            cuenta.acreditarPremio(premio);
+            usuarioActual.getCuenta().acreditarPremio(premio);
             lblResultadoSlots.setText(String.format("¡PREMIO! Ganaste $%.2f", premio));
         } else {
             lblResultadoSlots.setText("Sin combinación ganadora. ¡Intenta otra vez!");
@@ -451,7 +570,7 @@ public class CasinoGUI extends JFrame {
             Double val = validarEntradaApuesta(txtApuestaRuleta, ruleta);
             if (val == null) return;
             apuesta = val;
-            cuenta.descontarApuesta(apuesta);
+            usuarioActual.getCuenta().descontarApuesta(apuesta);
             actualizarSaldos();
         }
 
@@ -461,7 +580,7 @@ public class CasinoGUI extends JFrame {
         if (apostando) {
             double premio = ruleta.calcularPremio(apuesta, cbTipoApuesta.getSelectedIndex(), cbOpcionApuesta.getSelectedIndex(), resultado);
             if (premio > 0) {
-                cuenta.acreditarPremio(premio);
+                usuarioActual.getCuenta().acreditarPremio(premio);
                 texto += String.format("¡GANASTE $%.2f!", premio);
             } else {
                 texto += String.format("Perdiste $%.2f.", apuesta);
@@ -476,7 +595,7 @@ public class CasinoGUI extends JFrame {
         Double apuesta = validarEntradaApuesta(txtApuestaPoker, pokerTexas);
         if (apuesta == null) return;
 
-        cuenta.descontarApuesta(apuesta);
+        usuarioActual.getCuenta().descontarApuesta(apuesta);
         pokerTexas.jugarMano(apuesta);
 
         lblComunitariasPoker.setText("Comunitarias: " + pokerTexas.getCartasComunitarias());
@@ -485,7 +604,7 @@ public class CasinoGUI extends JFrame {
         double premio = pokerTexas.calcularPremio();
         String nombreJugada = pokerTexas.getUltimaMano().name().replace("_", " ");
         if (premio > 0) {
-            cuenta.acreditarPremio(premio);
+            usuarioActual.getCuenta().acreditarPremio(premio);
             lblResultadoPoker.setText(String.format("Jugada: %s — ¡GANASTE $%.2f!", nombreJugada, premio));
         } else {
             lblResultadoPoker.setText(String.format("Jugada: %s — Sin premio.", nombreJugada));
@@ -498,7 +617,7 @@ public class CasinoGUI extends JFrame {
         Double apuesta = validarEntradaApuesta(txtApuestaBaccarat, baccarat);
         if (apuesta == null) return;
 
-        cuenta.descontarApuesta(apuesta);
+        usuarioActual.getCuenta().descontarApuesta(apuesta);
         baccarat.jugarRonda();
 
         int ptsJugador = baccarat.calcularPuntaje(baccarat.getManoJugador());
@@ -514,7 +633,7 @@ public class CasinoGUI extends JFrame {
 
         double premio = baccarat.calcularPremio(apuesta, tipo);
         if (premio > 0) {
-            cuenta.acreditarPremio(premio);
+            usuarioActual.getCuenta().acreditarPremio(premio);
             lblResultadoBaccarat.setText(String.format("Ganó %s — ¡GANASTE $%.2f!", baccarat.getUltimoGanador(), premio));
         } else {
             lblResultadoBaccarat.setText(String.format("Ganó %s — Perdiste $%.2f.", baccarat.getUltimoGanador(), apuesta));
@@ -527,7 +646,7 @@ public class CasinoGUI extends JFrame {
         Double apuesta = validarEntradaApuesta(txtApuestaDados, dados);
         if (apuesta == null) return;
 
-        cuenta.descontarApuesta(apuesta);
+        usuarioActual.getCuenta().descontarApuesta(apuesta);
         int suma = dados.lanzarDados();
         lblValoresDados.setText(String.format("[ %d ]   +   [ %d ]   =   %d", dados.getDado1(), dados.getDado2(), suma));
 
@@ -539,10 +658,10 @@ public class CasinoGUI extends JFrame {
 
         double premio = dados.calcularPremio(apuesta, tipo);
         if (premio > apuesta) {
-            cuenta.acreditarPremio(premio);
+            usuarioActual.getCuenta().acreditarPremio(premio);
             lblResultadoDados.setText(String.format("¡GANASTE $%.2f!", premio));
         } else if (premio == apuesta) {
-            cuenta.acreditarPremio(premio);
+            usuarioActual.getCuenta().acreditarPremio(premio);
             lblResultadoDados.setText("Punto neutral — Recuperas tu apuesta.");
         } else {
             lblResultadoDados.setText(String.format("Perdiste $%.2f.", apuesta));
@@ -550,11 +669,68 @@ public class CasinoGUI extends JFrame {
         actualizarSaldos();
     }
 
-    // --- UTILIDADES COMPARTIDAS ---
+    // --- BANCA Y BASE DE DATOS ---
+    private void recargarDinero() {
+        String input = JOptionPane.showInputDialog(this, "Monto a recargar ($):", "Recargar", JOptionPane.QUESTION_MESSAGE);
+        if (input == null || input.trim().isEmpty()) return;
+        try {
+            double monto = Double.parseDouble(input);
+            if (usuarioActual.getCuenta().depositar(monto)) {
+                gestorCuentas.registrarTransaccion(usuarioActual.getId(), new Transaccion("DEPÓSITO", monto));
+                actualizarSaldos();
+            } else {
+                mostrarError("El monto debe ser mayor a $0.");
+            }
+        } catch (NumberFormatException e) {
+            mostrarError("Número inválido.");
+        }
+    }
+
+    private void retirarDinero() {
+        double disponible = usuarioActual.getCuenta().getSaldo();
+        String input = JOptionPane.showInputDialog(this, String.format("Disponible: $%.2f%nMonto a retirar ($):", disponible), "Retirar", JOptionPane.QUESTION_MESSAGE);
+        if (input == null || input.trim().isEmpty()) return;
+        try {
+            double monto = Double.parseDouble(input);
+            if (usuarioActual.getCuenta().retirar(monto)) {
+                gestorCuentas.registrarTransaccion(usuarioActual.getId(), new Transaccion("RETIRO", monto));
+                actualizarSaldos();
+            } else {
+                mostrarError("Monto inválido o superior al saldo.");
+            }
+        } catch (NumberFormatException e) {
+            mostrarError("Número inválido.");
+        }
+    }
+
+    private void mostrarHistorial() {
+        List<String> historial = gestorCuentas.obtenerHistorial(usuarioActual.getId());
+        String mensaje = historial.isEmpty()
+            ? "Aún no tienes depósitos ni retiros registrados."
+            : String.join("\n", historial);
+        JOptionPane.showMessageDialog(this, mensaje, "Historial de " + usuarioActual.getUsername(), JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void actualizarSaldos() {
+        if (usuarioActual == null) return;
+        gestorCuentas.actualizarSaldo(usuarioActual);
+
+        lblUsuarioHub.setText("Jugador: " + usuarioActual.getUsername());
+        String texto = String.format("Saldo Disponible: $%.2f", usuarioActual.getCuenta().getSaldo());
+        lblSaldoHub.setText(texto);
+        lblSaldoRuleta.setText(texto);
+        lblSaldoBlackjack.setText(texto);
+        lblSaldoSlots.setText(texto);
+        lblSaldoPoker.setText(texto);
+        lblSaldoBaccarat.setText(texto);
+        lblSaldoDados.setText(texto);
+    }
+
+    // --- UTILIDADES VISUALES ---
     private Double validarEntradaApuesta(JTextField campo, Juego juego) {
         try {
             double monto = Double.parseDouble(campo.getText());
-            String error = juego.validarApuesta(monto, cuenta.getSaldo());
+            String error = juego.validarApuesta(monto, usuarioActual.getCuenta().getSaldo());
             if (error != null) {
                 mostrarError(error);
                 return null;
@@ -566,39 +742,20 @@ public class CasinoGUI extends JFrame {
         }
     }
 
-    private void recargarDinero() {
-        String input = JOptionPane.showInputDialog(this, "Monto a recargar ($):", "Recargar", JOptionPane.QUESTION_MESSAGE);
-        if (input == null || input.trim().isEmpty()) return;
-        try {
-            if (cuenta.depositar(Double.parseDouble(input))) {
-                actualizarSaldos();
-            } else {
-                mostrarError("El monto debe ser mayor a $0.");
-            }
-        } catch (NumberFormatException e) {
-            mostrarError("Número inválido.");
-        }
-    }
-
-    private void retirarDinero() {
-        String input = JOptionPane.showInputDialog(this, String.format("Disponible: $%.2f%nMonto a retirar ($):", cuenta.getSaldo()), "Retirar", JOptionPane.QUESTION_MESSAGE);
-        if (input == null || input.trim().isEmpty()) return;
-        try {
-            if (cuenta.retirar(Double.parseDouble(input))) {
-                actualizarSaldos();
-            } else {
-                mostrarError("Monto inválido o superior al saldo.");
-            }
-        } catch (NumberFormatException e) {
-            mostrarError("Número inválido.");
-        }
+    private JLabel crearLabel(String texto, int size, boolean bold) {
+        JLabel lbl = new JLabel(texto, SwingConstants.CENTER);
+        lbl.setFont(new Font("Segoe UI", bold ? Font.BOLD : Font.PLAIN, size));
+        lbl.setForeground(EstiloCasino.TEXTO_CLARO);
+        return lbl;
     }
 
     private JPanel crearEncabezado(String titulo, JLabel lblSaldo) {
         JLabel lblTitulo = new JLabel(titulo, SwingConstants.CENTER);
-        lblTitulo.setFont(new Font("Arial", Font.BOLD, 20));
-        lblSaldo.setFont(new Font("Arial", Font.PLAIN, 15));
+        lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 21));
+        lblTitulo.setForeground(EstiloCasino.DORADO);
+
         JPanel top = new JPanel(new GridLayout(2, 1, 5, 5));
+        top.setOpaque(false);
         top.add(lblTitulo);
         top.add(lblSaldo);
         return top;
@@ -606,29 +763,19 @@ public class CasinoGUI extends JFrame {
 
     private JPanel crearPieVolverHub() {
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        bottom.add(crearBotonNavegacion("Volver al Hub", "HUB"));
+        bottom.setOpaque(false);
+        bottom.add(crearBotonJuego("Volver al Hub", "HUB"));
         return bottom;
     }
 
-    private JButton crearBotonNavegacion(String texto, String vista) {
-        JButton btn = new JButton(texto);
+    private JButton crearBotonJuego(String texto, String vista) {
+        JButton btn = EstiloCasino.crearBotonTarjeta(texto);
         btn.addActionListener(e -> cardLayout.show(mainPanel, vista));
         return btn;
     }
 
     private void mostrarError(String mensaje) {
         JOptionPane.showMessageDialog(this, mensaje, "Error", JOptionPane.ERROR_MESSAGE);
-    }
-
-    private void actualizarSaldos() {
-        String texto = String.format("Saldo Disponible: $%.2f", cuenta.getSaldo());
-        lblSaldoHub.setText(texto);
-        lblSaldoRuleta.setText(texto);
-        lblSaldoBlackjack.setText(texto);
-        lblSaldoSlots.setText(texto);
-        lblSaldoPoker.setText(texto);
-        lblSaldoBaccarat.setText(texto);
-        lblSaldoDados.setText(texto);
     }
 
     public static void main(String[] args) {
